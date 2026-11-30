@@ -1,8 +1,8 @@
 # Sales Call Reward | Take-home Assignment
 
-**Decision.** Use V2 for shadow scoring. Require independent sales preferences and approved product terms before fine-tuning. The reward grades whether the reply addresses the buyer's issue and takes the smallest useful next step. It distinguishes missing verification from a claim that contradicts approved terms.
+**Decision.** Use V3 for shadow scoring. Require approved product terms and independent sales preferences before fine-tuning. The local policy check uses the full observed prefix and verified terms. The proposed reward combines reply quality with a reply-specific signal fitted on observed next-turn reactions, without a direct reward for length.
 
-V2 matched the specified preference in 20 of 20 drafted pairs on masked historical buyer contexts, up from 2 of 20 for V1. On the common 245 historical calls, V2, V1 and the tested hybrid had signup AP of 0.200, 0.195 and 0.184, respectively. Constant ranking was 0.233. The notebook shows the context-matched signup comparison and limitations of each check.
+On the 245 Q4 calls, post-call duration and wrap-up yield 1.000 AP when deliberately used in an audit control. The honest behavior model yields 0.257 signup AP. On 150 calls with an explicitly labeled next buyer reaction, context plus reply length gives 0.431 AP. V3 controls for length and yields 0.328 reaction AP against the 0.327 constant baseline, and 0.222 signup AP against 0.233. The notebook records the sensitivity checks and limits of the observed evidence.
 
 - [Reward design memo](reward-design.pdf)
 - [Executed analysis notebook](analysis.ipynb)
@@ -20,8 +20,8 @@ mkdir -p .runs
 python -m nbconvert --execute --to notebook --output-dir .runs analysis.ipynb
 ```
 
-Codex requests use your signed-in plan. Fresh Luna runs can vary. The checked-in policy cases are fictional and fixed. The notebook saves aggregate outputs for review on GitHub. Call `score_candidates(..., version="v2")` from `reward.py` for V2 scores, policy states, and eligibility decisions.
+Codex requests use your signed-in plan. Fresh Luna runs can vary. The notebook saves aggregate outputs for review on GitHub. To score a candidate, the notebook calls `check_policy` with the full observed prefix's contact limits and approved terms, `score_candidates(..., version="v2")` for rubric judgments, then `anchored_reward` for the V3 scalar, policy state and training mask.
 
 ## Tools used
 
-Python, pandas, NumPy, scikit-learn, Matplotlib, Jupyter, and ReportLab. GPT-6 Luna drafted reply alternatives and served as the judge for both versions via Codex. Codex assisted with implementation, analysis, and writing.
+Python, pandas, NumPy, scikit-learn, Matplotlib, Jupyter, and ReportLab. GPT-6 Luna served as the judge via Codex. The next-turn reference uses the observed customer text and a fixed literal extractor. The prior [V2 experiment](https://github.com/vladbelms/sales-call-reward/tree/a9c47ac6a8be53a0cff692b973c99f3d6ed94fae) used Luna to draft alternatives. Codex assisted with implementation, analysis and writing.

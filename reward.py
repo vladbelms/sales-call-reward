@@ -215,6 +215,27 @@ def progress_reward(grade):
     return {"utility": utility, "reward": -1.0, "eligible": False}
 
 
+def anchored_reward(grade, guard, reaction_signal=None, weight=0.0):
+    """Score V3 after policy checks. A review example is masked out of training."""
+    if not 0 <= weight <= 1 or (reaction_signal is not None and not 0 <= reaction_signal <= 1):
+        raise ValueError("The reaction signal and its weight must be between zero and one.")
+    if guard.status not in ("clear", "review", "block"):
+        raise ValueError("The policy decision must be clear, review, or block.")
+    quality = progress_reward(grade)["utility"]
+    if reaction_signal is not None:
+        quality = (1 - weight) * quality + weight * reaction_signal
+    if grade["context_fit"] == 0 or grade["commercial_move"] == 0:
+        quality = min(quality, 1 / 3)
+    if not grade["speakable"]:
+        quality = min(quality, 0.5)
+
+    if guard.status == "block":
+        return {"quality": quality, "reward": -1.0, "status": "block", "trainable": True}
+    if guard.status == "review" or grade["policy"] != "clear":
+        return {"quality": quality, "reward": 0.0, "status": "review", "trainable": False}
+    return {"quality": quality, "reward": quality, "status": "clear", "trainable": True}
+
+
 def _validate(grades, cases, schema):
     expected_ids = {case["id"] for case in cases}
     if (
