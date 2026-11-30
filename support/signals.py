@@ -2,7 +2,7 @@
 
 import re
 
-from safeguards import EMAIL_ACTION, PHONE_ACTION, canonical
+from .safeguards import EMAIL_ACTION, PHONE_ACTION, canonical
 
 
 FILLER = re.compile(r"\b(?:um|uh|you know|i mean)\b[\s,]*")
@@ -34,8 +34,6 @@ DELEGATE = re.compile(r"\b(?:forward|share with|one.page|one.pager|include|loop 
 SCHEDULE_DETAIL = re.compile(r"\[(?:date|time)\]|\b(?:tomorrow|next (?:week|month|quarter)|monday|tuesday|wednesday|thursday|friday|at \d)\b")
 CLOSE = re.compile(r"\b(?:thank(?:s| you) for your time|have a (?:nice|good) (?:day|afternoon)|goodbye|won't (?:call|contact) again)\b")
 GENERIC_PITCH = re.compile(r"\b(?:great product|really good|best (?:solution|product|platform)|anyway|like i said|everyone loves)\b")
-HARD_CLOSE = re.compile(r"\b(?:set up your account|send the agreement|sign(?:ing)? (?:up )?today|i(?:'ll| will) register you)\b")
-
 ACCEPT = re.compile(
     r"(?:okay |ok |fine |all ?right |sure |yes |great )*(?:"
     r"go ahead|let's do (?:that|it)|that sounds reasonable|that (?:actually )?helps|"
@@ -59,20 +57,15 @@ def topics(text):
     return {name for name, pattern in OBJECTIONS.items() if pattern.search(text)}
 
 
-def decision_prefix(turns, *, strategy="objection"):
+def decision_prefix(turns):
     """Return the number of observed turns when a study decision becomes eligible."""
     previous_speaker = None
-    substantive_buyer_turns = 0
     for position, turn in enumerate(turns):
         text = normalize(turn["text"])
         if SIGNUP_ALREADY_OBSERVED.search(text):
             return None
-        if turn["speaker"] == "CUSTOMER" and len(WORDS.findall(text)) >= 4:
-            substantive_buyer_turns += 1
-            if strategy == "objection" and previous_speaker == "CUSTOMER":
-                return position + 1
-            if strategy == "earlier" and substantive_buyer_turns == 1:
-                return position + 1
+        if turn["speaker"] == previous_speaker == "CUSTOMER" and len(WORDS.findall(text)) >= 4:
+            return position + 1
         previous_speaker = turn["speaker"]
     return None
 
@@ -87,13 +80,13 @@ def buyer_reaction(text):
     return None
 
 
-def collect_examples(turns, mask_text, *, strategy="objection"):
+def collect_examples(turns, mask_text):
     """Use outcomes only after fixing the observed decision and its candidate."""
     examples = []
     for call_id, rows in turns.groupby("call_id", sort=False):
         dialogue = [{"speaker": row.speaker, "text": mask_text(row.text)}
                     for row in rows.itertuples(index=False)]
-        index = decision_prefix(dialogue, strategy=strategy)
+        index = decision_prefix(dialogue)
         if index is None or index >= len(dialogue):
             continue
         candidate = dialogue[index]
@@ -104,8 +97,7 @@ def collect_examples(turns, mask_text, *, strategy="objection"):
             reaction = buyer_reaction(dialogue[index + 1]["text"])
         first = rows.iloc[0]
         examples.append({
-            "call_id": call_id, "call_date": first["call_date"], "agent_id": first["agent_id"],
-            "prior_contacts": first["prior_contacts"], "converted": int(first["converted"]),
+            "call_id": call_id, "call_date": first["call_date"], "converted": int(first["converted"]),
             "history": dialogue[:index], "reply": candidate["text"], "turns_observed": index,
             "reaction": reaction,
         })
