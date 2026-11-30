@@ -1,0 +1,10 @@
+/data/
+/.runs/
+/.cache/
+/.venv/
+.ipynb_checkpoints/
+__pycache__/
+*.csv
+.env
+.env.*
+.DS_Store
